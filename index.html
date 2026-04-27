@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TH SYSTEM | VENDEDOR V6.5</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --main-color: #00ff00; --bg-card: #0a0a0a; --neon-shadow: 0 0 15px rgba(0, 255, 0, 0.3); }
+        * { box-sizing: border-box; font-family: 'Rajdhani', sans-serif; }
+        body { background: #030303; color: #fff; margin: 0; display: flex; align-items: center; justify-content: center; min-height: 100vh; overflow-x: hidden; }
+
+        /* Animação RGB na Borda */
+        @keyframes borderRGB {
+            0% { border-color: #00ff00; box-shadow: 0 0 15px #00ff0033; }
+            50% { border-color: #0088ff; box-shadow: 0 0 15px #0088ff33; }
+            100% { border-color: #00ff00; box-shadow: 0 0 15px #00ff0033; }
+        }
+
+        .card { 
+            background: var(--bg-card); 
+            border: 2px solid var(--main-color); 
+            padding: 30px; 
+            border-radius: 15px; 
+            width: 100%; 
+            max-width: 450px; 
+            animation: borderRGB 5s infinite;
+            position: relative;
+        }
+
+        h2 { font-family: 'Orbitron', sans-serif; color: var(--main-color); text-align: center; margin-bottom: 25px; text-transform: uppercase; letter-spacing: 3px; }
+        
+        .input-group { position: relative; margin-bottom: 15px; }
+        input, select, button { width: 100%; padding: 12px 15px; border-radius: 8px; border: 1px solid #222; background: #000; color: #fff; font-size: 16px; outline: none; transition: 0.3s; }
+        input:focus { border-color: var(--main-color); box-shadow: var(--neon-shadow); }
+
+        .btn-gen { background: #111; color: var(--main-color); border: 1px solid var(--main-color); font-size: 12px; margin-bottom: 10px; cursor: pointer; }
+        .btn-gen:hover { background: var(--main-color); color: #000; }
+
+        button.primary { background: var(--main-color); color: #000; font-weight: bold; border: none; cursor: pointer; margin-top: 10px; font-family: 'Orbitron', sans-serif; }
+        button.primary:hover { transform: scale(1.02); box-shadow: 0 0 20px rgba(0, 255, 0, 0.4); }
+
+        .stats { display: flex; justify-content: space-around; margin-bottom: 20px; background: #000; padding: 10px; border-radius: 8px; border: 1px solid #111; }
+        .stat-item { text-align: center; }
+        .stat-item span { display: block; font-size: 10px; color: #666; text-transform: uppercase; }
+        .stat-item b { color: var(--main-color); font-size: 18px; }
+
+        #list { max-height: 250px; overflow-y: auto; margin-top: 15px; padding-right: 5px; }
+        #list::-webkit-scrollbar { width: 4px; }
+        #list::-webkit-scrollbar-thumb { background: var(--main-color); border-radius: 10px; }
+
+        .client-box { 
+            background: #000; border-left: 3px solid var(--main-color); padding: 12px; 
+            border-radius: 5px; margin-bottom: 10px; display: flex; 
+            justify-content: space-between; align-items: center; animation: fadeIn 0.5s ease;
+        }
+        .client-info b { color: #fff; font-size: 15px; display: block; }
+        .client-info i { color: #555; font-size: 11px; }
+        
+        .delete-btn { background: #ff444422; color: #ff4444; width: auto; padding: 5px 10px; font-size: 12px; border: 1px solid #ff444444; }
+        .delete-btn:hover { background: #ff4444; color: #fff; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #app { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="login" class="card">
+        <h2>STAFF ACCESS</h2>
+        <input type="text" id="u" placeholder="USUÁRIO">
+        <input type="password" id="p" placeholder="SENHA">
+        <button class="primary" onclick="login()">AUTENTICAR</button>
+    </div>
+
+    <div id="app" class="card">
+        <h2>TH SALES V6.5</h2>
+        
+        <div class="stats">
+            <div class="stat-item"><span id="seller-name">USUÁRIO</span><b>ONLINE</b></div>
+            <div class="stat-item"><span>CLIENTES</span><b id="count-active">0</b></div>
+        </div>
+
+        <input type="text" id="c-u" placeholder="NICK DO CLIENTE">
+        <div style="display: flex; gap: 5px; align-items: center;">
+            <input type="text" id="c-k" placeholder="CHAVE DE ACESSO">
+            <button class="btn-gen" style="width: 80px;" onclick="genKey()">GERAR</button>
+        </div>
+        
+        <select id="c-t">
+            <option value="1">PLANO: 24 HORAS</option>
+            <option value="7">PLANO: 07 DIAS</option>
+            <option value="30">PLANO: 30 DIAS</option>
+        </select>
+        <button class="primary" onclick="vender()">EFETUAR VENDA</button>
+
+        <div style="margin-top:20px">
+            <h4 style="color:var(--main-color); margin: 0 0 10px 0; font-size: 14px;">GERENCIAR CLIENTES</h4>
+            <div id="list"></div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = { databaseURL: "https://th-system-database-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        let sellerId = "";
+
+        function genKey() {
+            const chars = "ABC123XYZ789";
+            let key = "TH-";
+            for(let i=0; i<8; i++) key += chars.charAt(Math.floor(Math.random() * chars.length));
+            document.getElementById('c-k').value = key;
+        }
+
+        function login() {
+            const u = document.getElementById('u').value, p = document.getElementById('p').value;
+            db.ref('staff/'+u).once('value', snap => {
+                if(snap.exists() && snap.val().pass === p) {
+                    sellerId = u;
+                    document.getElementById('login').style.display='none';
+                    document.getElementById('app').style.display='block';
+                    document.getElementById('seller-name').innerText = u.toUpperCase();
+                    load();
+                } else alert("ACESSO NEGADO!");
+            });
+        }
+
+        function vender() {
+            const u = document.getElementById('c-u').value, k = document.getElementById('c-k').value, t = parseInt(document.getElementById('c-t').value);
+            if(!u || !k) return alert("PREENCHA TUDO!");
+            
+            const exp = Date.now() + (t * 86400000);
+            db.ref('users/'+u).set({ 
+                key: k, 
+                expiry: exp, 
+                criadoPor: sellerId,
+                dataVenda: new Date().toLocaleDateString()
+            }).then(() => {
+                alert("VENDA REGISTRADA COM SUCESSO!");
+                document.getElementById('c-u').value = "";
+                document.getElementById('c-k').value = "";
+            });
+        }
+
+        function deletar(user) {
+            if(confirm("DESEJA REMOVER O ACESSO DE " + user + "?")) {
+                db.ref('users/' + user).remove();
+            }
+        }
+
+        function load() {
+            db.ref('users').on('value', snap => {
+                const now = Date.now();
+                const list = document.getElementById('list');
+                let count = 0;
+                list.innerHTML = "";
+                
+                snap.forEach(user => {
+                    const d = user.val();
+                    if (d.expiry && now > d.expiry) {
+                        db.ref('users/' + user.key).remove();
+                    } else if (d.criadoPor === sellerId) {
+                        count++;
+                        list.innerHTML += `
+                            <div class="client-box">
+                                <div class="client-info">
+                                    <b>${user.key}</b>
+                                    <i>Expira em: ${new Date(d.expiry).toLocaleDateString()}</i>
+                                </div>
+                                <button class="delete-btn" onclick="deletar('${user.key}')">REVOGAR</button>
+                            </div>`;
+                    }
+                });
+                document.getElementById('count-active').innerText = count;
+            });
+        }
+    </script>
+</body>
+</html>
